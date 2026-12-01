@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "step": "0.1",
+  "rows": [
+    {
+      "id": "regions"
+    },
+    {
+      "id": "north",
+      "parent": "regions",
+      "target": "1.7"
+    },
+    {
+      "id": "north_a",
+      "parent": "north"
+    },
+    {
+      "id": "north_b",
+      "parent": "north"
+    },
+    {
+      "id": "south",
+      "parent": "regions"
+    },
+    {
+      "id": "south_a",
+      "parent": "south"
+    },
+    {
+      "id": "south_b",
+      "parent": "south"
+    }
+  ],
+  "columns": [
+    {
+      "id": "sources"
+    },
+    {
+      "id": "energy",
+      "parent": "sources"
+    },
+    {
+      "id": "grid",
+      "parent": "energy"
+    },
+    {
+      "id": "fuel",
+      "parent": "energy"
+    },
+    {
+      "id": "offsets",
+      "parent": "sources"
+    },
+    {
+      "id": "credit",
+      "parent": "offsets"
+    }
+  ],
+  "cells": [
+    {
+      "row": "north_a",
+      "column": "grid",
+      "value": "1.26",
+      "locked": "1.3"
+    },
+    {
+      "row": "north_a",
+      "column": "fuel",
+      "value": "0.17"
+    },
+    {
+      "row": "north_a",
+      "column": "credit",
+      "value": "-0.09"
+    },
+    {
+      "row": "north_b",
+      "column": "grid",
+      "value": "0.24"
+    },
+    {
+      "row": "north_b",
+      "column": "fuel",
+      "value": "0.28"
+    },
+    {
+      "row": "north_b",
+      "column": "credit",
+      "value": "-0.16"
+    },
+    {
+      "row": "south_a",
+      "column": "grid",
+      "value": "1.64"
+    },
+    {
+      "row": "south_a",
+      "column": "fuel",
+      "value": "0.12"
+    },
+    {
+      "row": "south_a",
+      "column": "credit",
+      "value": "-0.33"
+    },
+    {
+      "row": "south_b",
+      "column": "grid",
+      "value": "0.65"
+    },
+    {
+      "row": "south_b",
+      "column": "fuel",
+      "value": "0.96"
+    }
+  ]
+}

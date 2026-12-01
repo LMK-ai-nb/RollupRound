@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "step": "1",
+  "rows": [
+    {
+      "id": "districts"
+    },
+    {
+      "id": "east",
+      "parent": "districts"
+    },
+    {
+      "id": "west",
+      "parent": "districts"
+    }
+  ],
+  "columns": [
+    {
+      "id": "services"
+    },
+    {
+      "id": "day",
+      "parent": "services"
+    },
+    {
+      "id": "night",
+      "parent": "services"
+    }
+  ],
+  "cells": [
+    {
+      "row": "east",
+      "column": "day",
+      "value": "0.5",
+      "locked": "1"
+    },
+    {
+      "row": "east",
+      "column": "night",
+      "value": "0.5"
+    },
+    {
+      "row": "west",
+      "column": "day",
+      "value": "0.5",
+      "locked": "1"
+    },
+    {
+      "row": "west",
+      "column": "night",
+      "value": "0.5"
+    }
+  ]
+}

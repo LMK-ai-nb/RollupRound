@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "step": "1",
+  "rows": [
+    {
+      "id": "places"
+    },
+    {
+      "id": "foundation",
+      "parent": "places",
+      "target": "3"
+    },
+    {
+      "id": "year_a",
+      "parent": "foundation"
+    },
+    {
+      "id": "year_b",
+      "parent": "foundation"
+    },
+    {
+      "id": "advanced",
+      "parent": "places"
+    },
+    {
+      "id": "year_c",
+      "parent": "advanced"
+    }
+  ],
+  "columns": [
+    {
+      "id": "courses"
+    },
+    {
+      "id": "core",
+      "parent": "courses"
+    },
+    {
+      "id": "lab",
+      "parent": "core"
+    },
+    {
+      "id": "sim",
+      "parent": "core"
+    },
+    {
+      "id": "electives",
+      "parent": "courses"
+    },
+    {
+      "id": "field",
+      "parent": "electives"
+    },
+    {
+      "id": "studio",
+      "parent": "electives"
+    }
+  ],
+  "cells": [
+    {
+      "row": "year_a",
+      "column": "lab",
+      "value": "0.64",
+      "locked": "1"
+    },
+    {
+      "row": "year_a",
+      "column": "sim",
+      "value": "0.36"
+    },
+    {
+      "row": "year_b",
+      "column": "sim",
+      "value": "0.80"
+    },
+    {
+      "row": "year_b",
+      "column": "field",
+      "value": "0.80"
+    },
+    {
+      "row": "year_c",
+      "column": "field",
+      "value": "0.52",
+      "locked": "0"
+    },
+    {
+      "row": "year_c",
+      "column": "studio",
+      "value": "0.58"
+    }
+  ]
+}
