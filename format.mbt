@@ -1,0 +1,253 @@
+///|
+let request_character_limit : Int32 = 2_000_000
+
+///|
+fn parse_object(
+  source : String,
+  limit : Int32,
+  path : String,
+) -> Map[String, Json] raise RequestError {
+  if source.length() > limit {
+    raise Invalid(path, "JSON exceeds the input character limit")
+  }
+  let value = @json.parse(
+    source,
+    max_nesting_depth=20,
+    reject_duplicate_keys=true,
+  ) catch {
+    _ =>
+      raise Invalid(
+        path, "invalid JSON, duplicated object key, or excessive nesting",
+      )
+  }
+  object_at(value, path)
+}
+
+///|
+fn object_at(
+  value : Json,
+  path : String,
+) -> Map[String, Json] raise RequestError {
+  match value {
+    Object(object) => object
+    _ => raise Invalid(path, "expected an object")
+  }
+}
+
+///|
+fn only_fields(
+  object : Map[String, Json],
+  names : Array[String],
+  path : String,
+) -> Unit raise RequestError {
+  for key, _ in object {
+    if !names.contains(key) {
+      raise Invalid(path + "/" + key, "unknown field")
+    }
+  }
+}
+
+///|
+fn required(
+  object : Map[String, Json],
+  key : String,
+  path : String,
+) -> Json raise RequestError {
+  match object.get(key) {
+    Some(value) => value
+    None => raise Invalid(path + "/" + key, "missing field")
+  }
+}
+
+///|
+fn string_at(value : Json, path : String) -> String raise RequestError {
+  match value {
+    String(text) => text
+    _ => raise Invalid(path, "expected a string")
+  }
+}
+
+///|
+fn string_field(
+  object : Map[String, Json],
+  key : String,
+  path : String,
+) -> String raise RequestError {
+  string_at(required(object, key, path), path + "/" + key)
+}
+
+///|
+fn optional_string(
+  object : Map[String, Json],
+  key : String,
+  path : String,
+) -> String? raise RequestError {
+  match object.get(key) {
+    None | Some(Null) => None
+    Some(value) => Some(string_at(value, path + "/" + key))
+  }
+}
+
+///|
+fn array_at(value : Json, path : String) -> Array[Json] raise RequestError {
+  match value {
+    Array(items) => items
+    _ => raise Invalid(path, "expected an array")
+  }
+}
+
+///|
+fn decode_axis(
+  value : Json,
+  path : String,
+) -> Array[AxisNode] raise RequestError {
+  let items = array_at(value, path)
+  if items.length() < 1 || items.length() > axis_limit {
+    raise Invalid(path, "expected one to 256 nodes")
+  }
+  let nodes : Array[AxisNode] = []
+  for i, item in items {
+    let at = path + "/" + i.to_string()
+    let object = object_at(item, at)
+    only_fields(object, ["id", "parent", "target"], at)
+    nodes.push({
+      id: string_field(object, "id", at),
+      parent: optional_string(object, "parent", at),
+      target: optional_string(object, "target", at),
+    })
+  }
+  nodes
+}
+
+///|
+fn decode_cells(value : Json) -> Array[Cell] raise RequestError {
+  let items = array_at(value, "/cells")
+  if items.length() > cell_count_limit {
+    raise Invalid("/cells", "at most 4096 cells are supported")
+  }
+  let result : Array[Cell] = []
+  for i, item in items {
+    let at = "/cells/" + i.to_string()
+    let object = object_at(item, at)
+    only_fields(object, ["row", "column", "value", "locked"], at)
+    result.push({
+      row: string_field(object, "row", at),
+      column: string_field(object, "column", at),
+      value: string_field(object, "value", at),
+      locked: optional_string(object, "locked", at),
+    })
+  }
+  result
+}
+
+///|
+/// Reads a v1 JSON request. Decimal quantities use strings on every target.
+pub fn decode_request(source : String) -> Request raise RequestError {
+  let object = parse_object(source, request_character_limit, "")
+  only_fields(
+    object,
+    ["version", "step", "rows", "columns", "cells", "midpoint", "total"],
+    "",
+  )
+  match required(object, "version", "") {
+    Number(value, repr=_) if value == 1.0 => ()
+    _ => raise Invalid("/version", "only schema version 1 is supported")
+  }
+  let midpoint = match optional_string(object, "midpoint", "") {
+    None | Some("even") => Even
+    Some("away") => AwayFromZero
+    _ => raise Invalid("/midpoint", "expected even or away")
+  }
+  {
+    step: string_field(object, "step", ""),
+    rows: decode_axis(required(object, "rows", ""), "/rows"),
+    columns: decode_axis(required(object, "columns", ""), "/columns"),
+    cells: decode_cells(required(object, "cells", "")),
+    total: optional_string(object, "total", ""),
+    midpoint,
+  }
+}
+
+///|
+fn optional_json(text : String?) -> Json {
+  match text {
+    Some(value) => Json::string(value)
+    None => Json::null()
+  }
+}
+
+///|
+fn encode_cell(item : CellResult) -> Json {
+  {
+    "row": Json::string(item.row),
+    "column": Json::string(item.column),
+    "raw": Json::string(item.raw),
+    "rounded": Json::string(item.rounded),
+    "change": Json::string(item.change),
+    "locked": Json::boolean(item.locked),
+  }
+}
+
+///|
+fn encode_margin(item : MarginResult) -> Json {
+  {
+    "id": Json::string(item.id),
+    "parent": optional_json(item.parent),
+    "raw": Json::string(item.raw),
+    "rounded": Json::string(item.rounded),
+    "lower": Json::string(item.lower),
+    "upper": Json::string(item.upper),
+    "pinned": Json::boolean(item.pinned),
+  }
+}
+
+///|
+fn encode_report(report : RoundingReport) -> Json {
+  {
+    "step": Json::string(report.step),
+    "total": Json::string(report.total),
+    "absolute_error": Json::string(report.absolute_error),
+    "cells": Json::array(report.cells.map(encode_cell)),
+    "rows": Json::array(report.rows.map(encode_margin)),
+    "columns": Json::array(report.columns.map(encode_margin)),
+  }
+}
+
+///|
+fn encode_conflict(conflict : Conflict) -> Json {
+  {
+    "required_units": Json::number(conflict.required_units.to_double()),
+    "routed_units": Json::number(conflict.routed_units.to_double()),
+    "deficit_units": Json::number(conflict.deficit_units.to_double()),
+  }
+}
+
+///|
+fn encode_error(path : String, message : String) -> Json {
+  {
+    "version": 1,
+    "status": "invalid",
+    "path": Json::string(path),
+    "message": Json::string(message),
+  }
+}
+
+///|
+/// Produces a rounded table, a feasibility failure, or a request error.
+pub fn solve_json(source : String) -> String {
+  let value : Json = try {
+    match solve(decode_request(source)) {
+      Rounded(report) =>
+        { "version": 1, "status": "rounded", "result": encode_report(report) }
+      Infeasible(conflict) =>
+        {
+          "version": 1,
+          "status": "infeasible",
+          "conflict": encode_conflict(conflict),
+        }
+    }
+  } catch {
+    Invalid(path, message) => encode_error(path, message)
+  }
+  value.stringify()
+}
