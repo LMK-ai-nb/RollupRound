@@ -34,5 +34,7 @@ CLI 退出 `0` 表示得到发布表、导出 CSV 或完成复核，`1` 表示�
 - [数学模型和证据](docs/ALGORITHM.md)
 - [与 tabround 等同类项目的比较](docs/RESEARCH.md)
 - [前项目复盘](docs/RETROSPECTIVE.md)
+- [本地验证与五轮维护](docs/VALIDATION.md)
+- [十二月赛规则核对](docs/CONTEST.md)
 
 MIT 许可。
