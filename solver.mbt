@@ -22,6 +22,13 @@ pub(all) struct MarginResult {
 }
 
 ///|
+pub(all) struct DualLabel {
+  vertex : String
+  first : Int64
+  second : Int64
+}
+
+///|
 pub(all) struct RoundingReport {
   step : String
   total : String
@@ -30,9 +37,25 @@ pub(all) struct RoundingReport {
   previous_cells : Int32
   changed_cells : Int32
   preferred_failure : FailedTotal?
+  dual : Array[DualLabel]
   cells : Array[CellResult]
   rows : Array[MarginResult]
   columns : Array[MarginResult]
+}
+
+///|
+pub(all) struct CutEdge {
+  from : String
+  to : String
+  capacity : Int32
+}
+
+///|
+pub(all) struct CutProof {
+  source_side : Array[String]
+  crossing : Array[CutEdge]
+  capacity : Int32
+  partial_flow : Array[Int32]
 }
 
 ///|
@@ -41,6 +64,7 @@ pub(all) struct FailedTotal {
   required_units : Int32
   routed_units : Int32
   deficit_units : Int32
+  cut : CutProof
 }
 
 ///|
@@ -71,6 +95,7 @@ priv struct Blueprint {
   extra : Int32
   arcs : Array[Arc]
   cell_start : Int32
+  names : Array[String]
 }
 
 ///|
@@ -86,6 +111,10 @@ fn change_cost(previous : Int64, current : Int64) -> Int64 {
 fn Blueprint::make(plan : Plan) -> Blueprint {
   let arcs : Array[Arc] = []
   let offset = plan.rows.nodes.length()
+  let names = plan.rows.nodes.map(node => "rows/" + node.id) +
+    plan.columns.nodes.map(node => "columns/" + node.id)
+  names.push("supply")
+  names.push("demand")
   for i, node in plan.rows.nodes {
     if node.parent >= 0 {
       let margin = plan.row_margins[i]
@@ -140,51 +169,142 @@ fn Blueprint::make(plan : Plan) -> Blueprint {
     extra: (plan.total - plan.row_margins[plan.rows.root].base).to_int(),
     arcs,
     cell_start,
+    names,
   }
 }
 
 ///|
-priv struct Routing {
-  picks : Array[Int32]
-  required : Int32
-  sent : Int32
+priv struct ReducedEdge {
+  from : Int32
+  to : Int32
+  capacity : Int32
+  cost : Cost
 }
 
 ///|
-fn Blueprint::route(self : Blueprint) -> Routing {
-  let source = self.count
-  let sink = self.count + 1
-  let network = Network::new(self.count + 2)
+priv struct Reduction {
+  edges : Array[ReducedEdge]
+  required : Int32
+}
+
+///|
+fn Blueprint::reduction(self : Blueprint) -> Reduction {
   let balance = Array::make(self.count, 0)
   balance[self.supply_vertex] = self.extra
   balance[self.demand_vertex] = -self.extra
-  let edge_positions : Array[Int32] = []
+  let edges : Array[ReducedEdge] = []
   for arc in self.arcs {
     balance[arc.from] = balance[arc.from] - arc.lower
     balance[arc.to] = balance[arc.to] + arc.lower
-    edge_positions.push(
-      network.connect(arc.from, arc.to, arc.upper - arc.lower, arc.cost),
-    )
+    edges.push({
+      from: arc.from,
+      to: arc.to,
+      capacity: arc.upper - arc.lower,
+      cost: arc.cost,
+    })
   }
   let mut required = 0
   for i, units in balance {
     if units > 0 {
-      network.connect(source, i, units, zero_cost) |> ignore
+      edges.push({ from: self.count, to: i, capacity: units, cost: zero_cost, })
       required = required + units
     } else if units < 0 {
-      network.connect(i, sink, -units, zero_cost) |> ignore
+      edges.push({
+        from: i,
+        to: self.count + 1,
+        capacity: -units,
+        cost: zero_cost,
+      })
     }
   }
-  let sent = network.send(source, sink, required)
+  { edges, required, }
+}
+
+///|
+fn Blueprint::describe_cut(
+  self : Blueprint,
+  reduced : Reduction,
+  side : Array[Bool],
+  partial_flow : Array[Int32],
+) -> CutProof {
+  let source_side : Array[String] = []
+  let crossing : Array[CutEdge] = []
+  let mut capacity = 0
+  for i, name in self.names {
+    if side[i] {
+      source_side.push(name)
+    }
+  }
+  for edge in reduced.edges {
+    if side[edge.from] && !side[edge.to] {
+      capacity = capacity + edge.capacity
+      crossing.push({
+        from: self.names[edge.from],
+        to: self.names[edge.to],
+        capacity: edge.capacity,
+      })
+    }
+  }
+  { source_side, crossing, capacity, partial_flow, }
+}
+
+///|
+priv enum Routing {
+  Complete(Array[Int32], Array[DualLabel])
+  Stalled(FailedTotal)
+}
+
+///|
+fn Blueprint::route(self : Blueprint, total : String) -> Routing {
+  let source = self.count
+  let sink = source + 1
+  let network = Network::new(self.count + 2)
+  let reduced = self.reduction()
+  let positions = reduced.edges.map(edge => {
+    network.connect(edge.from, edge.to, edge.capacity, edge.cost)
+  })
+  let sent = network.send(source, sink, reduced.required)
+  if sent < reduced.required {
+    let partial_flow = reduced.edges.mapi((i, edge) => {
+      edge.capacity - network.edges[edge.from][positions[i]].capacity
+    })
+    let cut = self.describe_cut(
+      reduced,
+      network.reachable(source),
+      partial_flow,
+    )
+    return Stalled({
+      total,
+      required_units: reduced.required,
+      routed_units: sent,
+      deficit_units: reduced.required - sent,
+      cut,
+    })
+  }
   let picks : Array[Int32] = []
-  if sent == required {
-    for i in self.cell_start..<self.arcs.length() {
-      let arc = self.arcs[i]
-      let residual = network.edges[arc.from][edge_positions[i]].capacity
-      picks.push(arc.upper - residual)
-    }
+  for i in self.cell_start..<self.arcs.length() {
+    let arc = self.arcs[i]
+    picks.push(arc.upper - network.edges[arc.from][positions[i]].capacity)
   }
-  { picks, required, sent, }
+  let potentials = network.labels()
+  let dual : Array[DualLabel] = []
+  for i in 0..<self.count {
+    dual.push({
+      vertex: self.names[i],
+      first: potentials[i].first,
+      second: potentials[i].second,
+    })
+  }
+  Complete(picks, dual)
+}
+
+///|
+fn rollup_units(axis : Axis, units : Array[Int64]) -> Unit {
+  for i = axis.order.length() - 1; i > 0; i = i - 1 {
+    let node = axis.order[i]
+    let parent = axis.nodes[node].parent
+    units[parent] = units[parent] + units[node]
+  }
 }
 
 ///|
@@ -194,11 +314,7 @@ fn summarize_axis(
   units : Array[Int64],
   step : Int64,
 ) -> Array[MarginResult] {
-  for i = axis.order.length() - 1; i > 0; i = i - 1 {
-    let node = axis.order[i]
-    let parent = axis.nodes[node].parent
-    units[parent] = units[parent] + units[node]
-  }
+  rollup_units(axis, units)
   axis.nodes.mapi((i, node) => {
     let bound = limits[i]
     let parent = if node.parent < 0 {
@@ -223,6 +339,7 @@ fn make_report(
   plan : Plan,
   picks : Array[Int32],
   preferred_failure : FailedTotal?,
+  dual : Array[DualLabel],
 ) -> RoundingReport {
   let row_units = Array::make(plan.rows.nodes.length(), 0L)
   let col_units = Array::make(plan.columns.nodes.length(), 0L)
@@ -263,6 +380,7 @@ fn make_report(
     previous_cells,
     changed_cells,
     preferred_failure,
+    dual,
     cells: rows,
     rows: summarize_axis(plan.rows, plan.row_margins, row_units, plan.step),
     columns: summarize_axis(
@@ -279,16 +397,12 @@ fn make_report(
 pub fn solve(request : Request) -> Outcome raise RequestError {
   let failures : Array[FailedTotal] = []
   for plan in candidate_plans(request) {
-    let routing = Blueprint::make(plan).route()
-    if routing.sent == routing.required {
-      return Rounded(make_report(plan, routing.picks, failures.get(0)))
+    let total = format_decimal(plan.total * plan.step)
+    match Blueprint::make(plan).route(total) {
+      Complete(picks, dual) =>
+        return Rounded(make_report(plan, picks, failures.get(0), dual))
+      Stalled(failure) => failures.push(failure)
     }
-    failures.push({
-      total: format_decimal(plan.total * plan.step),
-      required_units: routing.required,
-      routed_units: routing.sent,
-      deficit_units: routing.required - routing.sent,
-    })
   }
   Infeasible({ attempts: failures, })
 }

@@ -1,5 +1,5 @@
 import { readFile, stat } from 'node:fs/promises';
-import { run_request } from '../dist/engine.js';
+import { run_request, verify_report } from '../dist/engine.js';
 
 const maxBytes = 8_000_000;
 
@@ -21,16 +21,31 @@ async function readInput(path) {
   return Buffer.concat(chunks, length);
 }
 
+async function readText(path) {
+  return new TextDecoder('utf-8', { fatal: true }).decode(await readInput(path));
+}
+
+const usage = 'Usage: node bin/rollupround.mjs REQUEST.json|-\n'
+  + '       node bin/rollupround.mjs --verify REQUEST.json ANSWER.json';
 const args = process.argv.slice(2);
 if (args.length === 1 && ['--help', '-h'].includes(args[0])) {
-  console.log('Usage: node bin/rollupround.mjs REQUEST.json|-');
+  console.log(usage);
 } else {
   try {
-    if (args.length !== 1) throw new Error('Pass one request path or - for standard input.');
-    const input = new TextDecoder('utf-8', { fatal: true }).decode(await readInput(args[0]));
-    const result = JSON.parse(run_request(input));
+    let result;
+    if (args.length === 3 && args[0] === '--verify') {
+      if (args[1] === '-' && args[2] === '-') throw new Error('Only one input can be read from stdin.');
+      const source = await readText(args[1]);
+      const answer = await readText(args[2]);
+      result = JSON.parse(verify_report(source, answer));
+    } else if (args.length === 1 && args[0] !== '--verify') {
+      result = JSON.parse(run_request(await readText(args[0])));
+    } else {
+      throw new Error(usage);
+    }
     console.log(JSON.stringify(result, null, 2));
-    process.exitCode = result.status === 'rounded' ? 0 : result.status === 'infeasible' ? 1 : 2;
+    const codes = { rounded: 0, infeasible: 1, verified: 0, invalid: 2 };
+    process.exitCode = codes[result.status] ?? 2;
   } catch (error) {
     console.error(error.message);
     process.exitCode = 2;

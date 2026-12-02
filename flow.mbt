@@ -189,6 +189,22 @@ fn Network::shortest(
 }
 
 ///|
+fn Network::reachable(self : Network, source : Int32) -> Array[Bool] {
+  let visited = Array::make(self.edges.length(), false)
+  let queue = [source]
+  visited[source] = true
+  for i = 0; i < queue.length(); i = i + 1 {
+    for link in self.edges[queue[i]] {
+      if link.capacity > 0 && !visited[link.to] {
+        visited[link.to] = true
+        queue.push(link.to)
+      }
+    }
+  }
+  visited
+}
+
+///|
 fn Network::send(
   self : Network,
   source : Int32,

@@ -259,6 +259,16 @@ fn encode_report(report : RoundingReport) -> Json {
       Json::string("stability")
     },
     "previous_cells": Json::number(report.previous_cells.to_double()),
+    "dual": Json::array(
+      report.dual.map(label => {
+        let item : Json = {
+          "vertex": Json::string(label.vertex),
+          "first": Json::string(label.first.to_string()),
+          "second": Json::string(label.second.to_string()),
+        }
+        item
+      }),
+    ),
     "changed_cells": Json::number(report.changed_cells.to_double()),
     "preferred_failure": match report.preferred_failure {
       None => Json::null()
@@ -277,6 +287,23 @@ fn encode_failed_total(conflict : FailedTotal) -> Json {
     "required_units": Json::number(conflict.required_units.to_double()),
     "routed_units": Json::number(conflict.routed_units.to_double()),
     "deficit_units": Json::number(conflict.deficit_units.to_double()),
+    "cut": {
+      "source_side": Json::array(conflict.cut.source_side.map(Json::string)),
+      "crossing": Json::array(
+        conflict.cut.crossing.map(edge => {
+          let item : Json = {
+            "from": Json::string(edge.from),
+            "to": Json::string(edge.to),
+            "capacity": Json::number(edge.capacity.to_double()),
+          }
+          item
+        }),
+      ),
+      "capacity": Json::number(conflict.cut.capacity.to_double()),
+      "partial_flow": Json::array(
+        conflict.cut.partial_flow.map(amount => Json::number(amount.to_double())),
+      ),
+    },
   }
 }
 
