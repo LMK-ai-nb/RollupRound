@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "LMK-ai-nb/rollupround/bridge"
+
+// Values
+pub fn check_reissue(String, String, String, String, String) -> String
+
+pub fn run_csv(String, String, String) -> String
+
+pub fn run_reissue(String, String, String, String) -> String
+
+pub fn run_request(String) -> String
+
+pub fn verify_report(String, String) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

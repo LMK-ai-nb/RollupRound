@@ -265,41 +265,50 @@ fn check_report(
 }
 
 ///|
+fn checked_answer(
+  source : String,
+  answer : String,
+) -> (String, Map[String, Json]) raise RequestError {
+  let plans = candidate_plans(decode_request(source))
+  let object = parse_object(answer, report_character_limit, "/answer")
+  match required(object, "version", "") {
+    Number(value, repr=_) if value == 1.0 => ()
+    _ => raise Invalid("/version", "only schema version 1 is supported")
+  }
+  let kind = string_field(object, "status", "")
+  match kind {
+    "rounded" => {
+      only_fields(object, ["version", "status", "result"], "")
+      check_report(plans, required(object, "result", ""))
+    }
+    "infeasible" => {
+      only_fields(object, ["version", "status", "conflict"], "")
+      let failure = object_at(required(object, "conflict", ""), "/conflict")
+      only_fields(failure, ["attempts"], "/conflict")
+      let attempts = array_at(
+        required(failure, "attempts", "/conflict"),
+        "/conflict/attempts",
+      )
+      if attempts.length() != plans.length() {
+        raise Invalid(
+          "/conflict/attempts", "every allowed total needs a certificate",
+        )
+      }
+      for i, plan in plans {
+        ignore(check_failure(plan, attempts[i]))
+      }
+    }
+    _ => raise Invalid("/status", "expected a rounded or infeasible report")
+  }
+  (kind, object)
+}
+
+///|
 /// Checks a result against its request by verifying flow and residual
 /// inequalities. Does not run the minimum-cost search.
 pub fn verify_json(source : String, answer : String) -> String {
   let status : Json = try {
-    let plans = candidate_plans(decode_request(source))
-    let object = parse_object(answer, report_character_limit, "/answer")
-    match required(object, "version", "") {
-      Number(value, repr=_) if value == 1.0 => ()
-      _ => raise Invalid("/version", "only schema version 1 is supported")
-    }
-    let kind = string_field(object, "status", "")
-    match kind {
-      "rounded" => {
-        only_fields(object, ["version", "status", "result"], "")
-        check_report(plans, required(object, "result", ""))
-      }
-      "infeasible" => {
-        only_fields(object, ["version", "status", "conflict"], "")
-        let failure = object_at(required(object, "conflict", ""), "/conflict")
-        only_fields(failure, ["attempts"], "/conflict")
-        let attempts = array_at(
-          required(failure, "attempts", "/conflict"),
-          "/conflict/attempts",
-        )
-        if attempts.length() != plans.length() {
-          raise Invalid(
-            "/conflict/attempts", "every allowed total needs a certificate",
-          )
-        }
-        for i, plan in plans {
-          ignore(check_failure(plan, attempts[i]))
-        }
-      }
-      _ => raise Invalid("/status", "expected a rounded or infeasible report")
-    }
+    let (kind, _) = checked_answer(source, answer)
     { "version": 1, "status": "verified", "verified": Json::string(kind) }
   } catch {
     Invalid(path, reason) => encode_error(path, reason)

@@ -21,6 +21,7 @@ function controls() {
   byId('run').disabled = busy || !request.value.trim();
   byId('verify').disabled = busy || !request.value.trim();
   byId('export').disabled = shown === null;
+  byId('csv').disabled = busy || shown?.report.status !== 'rounded';
   const note = byId('result-note');
   note.hidden = shown === null || shown.source === request.value;
   note.textContent = note.hidden ? '' : '当前输入已变更，下方保留上一份报告。';
@@ -138,7 +139,7 @@ function finish(job) {
   return true;
 }
 
-function execute(source, answer) {
+function execute(source, answer, section) {
   if (active) return;
   inputVersion += 1;
   let job;
@@ -146,12 +147,17 @@ function execute(source, answer) {
     job = { worker: new Worker('./worker.js', { type: 'module' }) };
     active = job;
     controls();
-    notice(answer === undefined ? '正在求解并复核' : '正在复核报告');
+    notice(section ? '正在复核并导出' : answer === undefined ? '正在求解并复核' : '正在复核报告');
     job.worker.onmessage = ({ data }) => {
       if (!finish(job)) return;
       if (data.error) {
         const prefix = data.error.path ? data.error.path + ' · ' : '';
         notice(prefix + data.error.message, true);
+        return;
+      }
+      if (data.csv !== undefined) {
+        download(data.csv, 'text/csv', 'rollupround-cells.csv');
+        notice('明细 CSV 已导出');
         return;
       }
       shown = { source, report: data.report };
@@ -163,7 +169,7 @@ function execute(source, answer) {
       event.preventDefault();
       if (finish(job)) notice('计算线程启动失败，请重试。', true);
     };
-    job.worker.postMessage({ source, answer });
+    job.worker.postMessage({ source, answer, section });
   } catch (error) {
     if (job) finish(job);
     notice(error.message, true);
@@ -230,15 +236,19 @@ byId('answer-file').onchange = async event => {
     if (version === inputVersion) notice(error.message, true);
   }
 };
-byId('export').onclick = () => {
-  if (!shown) return;
-  const body = JSON.stringify(shown.report, null, 2) + '\n';
-  const url = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
+function download(body, type, name) {
+  const url = URL.createObjectURL(new Blob([body], { type }));
   const link = element('a');
   link.href = url;
-  link.download = 'rollupround-report.json';
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+byId('export').onclick = () => {
+  if (shown) download(JSON.stringify(shown.report, null, 2) + '\n', 'application/json', 'rollupround-report.json');
+};
+byId('csv').onclick = () => {
+  if (shown?.report.status === 'rounded') execute(shown.source, JSON.stringify(shown.report), 'cells');
 };
 
 controls();

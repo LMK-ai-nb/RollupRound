@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "rows": [
+    {
+      "from": "north_a",
+      "to": "north_combined"
+    },
+    {
+      "from": "north_b",
+      "to": "north_combined"
+    },
+    {
+      "from": "south_a",
+      "to": "south_main"
+    },
+    {
+      "from": "south_b",
+      "to": null
+    }
+  ],
+  "columns": [
+    {
+      "from": "grid",
+      "to": "electricity"
+    }
+  ]
+}

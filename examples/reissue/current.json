@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "step": "0.1",
+  "rows": [
+    {
+      "id": "regions"
+    },
+    {
+      "id": "north",
+      "parent": "regions",
+      "target": "1.7"
+    },
+    {
+      "id": "north_combined",
+      "parent": "north"
+    },
+    {
+      "id": "south",
+      "parent": "regions"
+    },
+    {
+      "id": "south_main",
+      "parent": "south"
+    },
+    {
+      "id": "trial",
+      "parent": "south"
+    }
+  ],
+  "columns": [
+    {
+      "id": "sources"
+    },
+    {
+      "id": "energy",
+      "parent": "sources"
+    },
+    {
+      "id": "electricity",
+      "parent": "energy"
+    },
+    {
+      "id": "fuel",
+      "parent": "energy"
+    },
+    {
+      "id": "offsets",
+      "parent": "sources"
+    },
+    {
+      "id": "credit",
+      "parent": "offsets"
+    }
+  ],
+  "cells": [
+    {
+      "row": "north_combined",
+      "column": "electricity",
+      "value": "1.51"
+    },
+    {
+      "row": "north_combined",
+      "column": "fuel",
+      "value": "0.44"
+    },
+    {
+      "row": "north_combined",
+      "column": "credit",
+      "value": "-0.25"
+    },
+    {
+      "row": "south_main",
+      "column": "electricity",
+      "value": "1.66"
+    },
+    {
+      "row": "south_main",
+      "column": "fuel",
+      "value": "0.11"
+    },
+    {
+      "row": "south_main",
+      "column": "credit",
+      "value": "-0.34"
+    },
+    {
+      "row": "trial",
+      "column": "electricity",
+      "value": "0.25"
+    }
+  ]
+}

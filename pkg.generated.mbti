@@ -1,0 +1,160 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "LMK-ai-nb/rollupround"
+
+// Values
+pub fn decode_request(String) -> Request raise RequestError
+
+pub fn export_csv(String, String, CsvSection) -> String raise RequestError
+
+pub fn export_csv_json(String, String, String) -> String
+
+pub fn format_decimal(Int64) -> String
+
+pub fn parse_decimal(String) -> Int64 raise RequestError
+
+pub fn reissue_json(String, String, String, String) -> String
+
+pub fn round_decimal(String, String, Midpoint) -> String raise RequestError
+
+pub fn solve(Request) -> Outcome raise RequestError
+
+pub fn solve_json(String) -> String
+
+pub fn validate_request(Request) -> Unit raise RequestError
+
+pub fn verify_json(String, String) -> String
+
+pub fn verify_reissue_json(String, String, String, String, String) -> String
+
+// Errors
+pub suberror RequestError {
+  Invalid(String, String)
+}
+
+// Types and methods
+pub(all) struct AxisNode {
+  id : String
+  parent : String?
+  target : String?
+}
+
+pub(all) struct Cell {
+  row : String
+  column : String
+  value : String
+  locked : String?
+}
+
+pub(all) struct CellResult {
+  row : String
+  column : String
+  raw : String
+  rounded : String
+  change : String
+  locked : Bool
+  previous : String?
+  changed_from_previous : Bool?
+}
+
+pub(all) struct Conflict {
+  attempts : Array[FailedTotal]
+}
+
+pub(all) enum CsvSection {
+  Cells
+  Rows
+  Columns
+}
+
+pub(all) struct CutEdge {
+  from : String
+  to : String
+  capacity : Int32
+}
+
+pub(all) struct CutProof {
+  source_side : Array[String]
+  crossing : Array[CutEdge]
+  capacity : Int32
+  partial_flow : Array[Int32]
+}
+
+pub(all) struct DualLabel {
+  vertex : String
+  first : Int64
+  second : Int64
+}
+
+pub(all) struct FailedTotal {
+  total : String
+  required_units : Int32
+  routed_units : Int32
+  deficit_units : Int32
+  cut : CutProof
+}
+
+pub(all) struct MarginResult {
+  id : String
+  parent : String?
+  raw : String
+  rounded : String
+  lower : String
+  upper : String
+  pinned : Bool
+}
+
+pub(all) enum Midpoint {
+  Even
+  AwayFromZero
+}
+
+pub(all) enum Outcome {
+  Rounded(RoundingReport)
+  Infeasible(Conflict)
+}
+
+pub(all) struct PreviousCell {
+  row : String
+  column : String
+  rounded : String
+}
+
+pub(all) enum Priority {
+  Accuracy
+  Stability
+}
+
+pub(all) struct Request {
+  step : String
+  rows : Array[AxisNode]
+  columns : Array[AxisNode]
+  cells : Array[Cell]
+  total : String?
+  midpoint : Midpoint
+  total_policy : TotalPolicy
+  previous : Array[PreviousCell]
+  priority : Priority
+}
+
+pub(all) struct RoundingReport {
+  step : String
+  total : String
+  absolute_error : String
+  priority : Priority
+  previous_cells : Int32
+  changed_cells : Int32
+  preferred_failure : FailedTotal?
+  dual : Array[DualLabel]
+  cells : Array[CellResult]
+  rows : Array[MarginResult]
+  columns : Array[MarginResult]
+}
+
+pub(all) enum TotalPolicy {
+  Nearest
+  NearestFeasible
+}
+
+// Type aliases
+
+// Traits

@@ -4,6 +4,15 @@ import {
 
 options(
   link: {
-    "js": { "exports": [ "run_request", "verify_report" ], "format": "esm" },
+    "js": {
+      "exports": [
+        "run_request",
+        "verify_report",
+        "run_csv",
+        "run_reissue",
+        "check_reissue",
+      ],
+      "format": "esm",
+    },
   },
 )

@@ -1,4 +1,6 @@
 """Exercise the packaged local workbench in Chromium."""
+import csv
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -50,6 +52,12 @@ with (artifacts / "browser-server.log").open("w", encoding="utf-8") as log:
                 page.locator("#export").click()
             report = downloaded.value.path().read_bytes()
             assert json.loads(report)["result"]["total"] == "4.7"
+            with page.expect_download() as table:
+                page.locator("#csv").click()
+            csv_data = list(csv.DictReader(StringIO(table.value.path().read_text(encoding="utf-8"))))
+            assert len(csv_data) == 11
+            assert next(c["rounded"] for c in csv_data if c["row"] == "north_a" and c["column"] == "credit") == "-0.1"
+            expect(status).to_have_text("明细 CSV 已导出")
             upload = {"name": "report.json", "mimeType": "application/json", "buffer": report}
             page.locator("#answer-file").set_input_files(upload)
             expect(status).to_have_text("发布表已就绪，证明已复核")

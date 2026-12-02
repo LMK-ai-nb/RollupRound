@@ -1,31 +1,38 @@
 # RollupRound
 
-MoonBit 受控舍入库。适用于降精度发布明细的报表：各层行小计、列小计和总计由同一组舍入值加总。输入可以包含负数、稀疏单元格、锁定值和指定小计。
+RollupRound 是 MoonBit 报表修订与层级舍入库。数据维护者可以把旧版发布表作为修订基线，在分类改名、合并或退役后重新发布。输出的格子共同满足双轴层级小计、总计和锁定值，并记录每个接续值的来源。
 
-## 运行
+## 快速运行
 
-需要 MoonBit 工具链及 Node.js 22 或更新版本。在源码根目录执行：
+在源码根目录执行。需要 MoonBit 工具链、Node.js 22 或更新版本，重编演示另需 Python 3.10 或更新版本。
 
 ```text
-moon check --target all --deny-warn
-moon test --target wasm-gc --deny-warn
 node scripts/build.mjs
+python scripts/demo_reissue.py
 node bin/rollupround.mjs examples/regional-emissions.json
-node bin/rollupround.mjs examples/training-places.json
-node bin/rollupround.mjs examples/locked-conflict.json
-node --test tests/cli.test.mjs
+node scripts/serve.mjs
 ```
 
-CLI 接受文件名或 `-`（标准输入）。输出 JSON 的十进制数量是字符串。用 `node bin/rollupround.mjs --verify REQUEST.json ANSWER.json` 可复核导出的结果。退出码 `0` 表示得到表格或完成复核，`1` 表示求解无解，`2` 表示输入或宿主错误。
+重编演示在 `artifacts/reissue-demo/` 输出旧报告、新请求、新报告、逐格接续记录以及三张 CSV。合并两个旧站点、退役一个旧站点并新增一个试点时，实测保留 6 个接续值，新总计 3.4。
 
-## 本地工作台
+启动本地服务后打开 [本地工作台](http://127.0.0.1:4186/)。可从浏览器运行样例，导出 JSON 或明细 CSV，并重新载入报告复核。无效输入或取消时保留上一份已完成报告。
 
-先构建，再运行 `node scripts/serve.mjs`，在浏览器打开 [本地工作台](http://127.0.0.1:4186/)。可直接选样例，也可读入自己的 JSON。界面展示层级明细或无解割，支持导出并重新载入复核。请求失败或取消时保留上一份已完成报告。
+## 调用与验证
 
-## 输入模型
+```text
+node bin/rollupround.mjs --verify REQUEST.json ANSWER.json
+node bin/rollupround.mjs --csv cells REQUEST.json ANSWER.json
+node bin/rollupround.mjs --reissue OLD-REQUEST OLD-REPORT NEW-REQUEST LINKS
+node bin/rollupround.mjs --verify-reissue OLD-REQUEST OLD-REPORT NEW-REQUEST LINKS RECORD
+python scripts/verify.py
+```
 
-请求协议使用 `version: 1`。提供正十进制 `step`、行树 `rows`、列树 `columns` 和 `cells`。树由节点 `id` 和可选的 `parent` 表示。每棵树一个根，单元格坐标必须是叶子。非根节点可以设置 `target`，单元格可设置 `locked`。省略的格子值为精确零。根的发布总计可通过 `total` 固定，默认对原始总和执行最近舍入。中点规则支持 `even`（默认）及 `away`。可选 `total_policy: "nearest_feasible"` 在最近总计无解时试另一个相邻总计，输出会保留原尝试。显式指定 `total` 时只求解该总计。
+CLI 退出 `0` 表示得到发布表、导出 CSV 或完成复核，`1` 表示没有可行发布表，`2` 表示输入或宿主错误。支持一个文件输入位置使用 `-` 读取标准输入。核心算法、精确十进制、接续计算、报告复核和 CSV 生成均由 MoonBit 实现。
 
-核心以精确的十亿分位整数读取十进制，使用带上下界的最小费用流分配每个格子的舍入增量。解的绝对误差按格子求和。修订报表可用 `previous` 提供上版格子，`priority: "accuracy"` 优先降低误差，`priority: "stability"` 优先减少变动格数。两个目标按顺序精确优化。示例、结果及使用场景见 [SCENARIOS](docs/SCENARIOS.md)。模型的数学来源和同类工具见 [RESEARCH](docs/RESEARCH.md)，证明和复核见 [ALGORITHM](docs/ALGORITHM.md)。
+- [格式与边界](docs/FORMAT.md)
+- [完整场景](docs/SCENARIOS.md)
+- [数学模型和证据](docs/ALGORITHM.md)
+- [与 tabround 等同类项目的比较](docs/RESEARCH.md)
+- [前项目复盘](docs/RETROSPECTIVE.md)
 
 MIT 许可。

@@ -4,4 +4,5 @@ _build/
 artifacts/
 dist/
 work/
+deliverables/
 __pycache__/

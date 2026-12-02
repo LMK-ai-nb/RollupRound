@@ -1,7 +1,12 @@
-import { run_request, verify_report } from './engine.js';
+import { run_request, verify_report, run_csv } from './engine.js';
 
-self.onmessage = ({ data: { source, answer } }) => {
+self.onmessage = ({ data: { source, answer, section } }) => {
   try {
+    if (section) {
+      const csv = JSON.parse(run_csv(source, answer, section));
+      self.postMessage(csv.status === 'csv' ? { csv: csv.content } : { error: csv });
+      return;
+    }
     const report = JSON.parse(answer ?? run_request(source));
     if (answer === undefined && report.status === 'invalid') {
       self.postMessage({ error: report });
