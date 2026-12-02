@@ -1,6 +1,6 @@
 ///|
 priv enum LinkTarget {
-  ToLeaf(Int32)
+  Mapped(LeafShares)
   Retire
   Unmapped
 }
@@ -23,6 +23,26 @@ fn IssuedCell::identity(self : IssuedCell) -> Json {
 }
 
 ///|
+priv struct Contribution {
+  source : IssuedCell
+  ticks : Int64
+  divided : Bool
+}
+
+///|
+fn Contribution::json(self : Contribution) -> Json {
+  let record : Map[String, Json] = {
+    "row": Json::string(self.source.row),
+    "column": Json::string(self.source.column),
+    "rounded": Json::string(self.source.rounded),
+  }
+  if self.divided {
+    record["allocated"] = Json::string(format_decimal(self.ticks))
+  }
+  Json::object(record)
+}
+
+///|
 fn read_links(
   object : Map[String, Json],
   key : String,
@@ -40,16 +60,19 @@ fn read_links(
   }
   for item in values {
     let entry = object_at(item, path)
-    only_fields(entry, ["from", "to"], path)
+    only_fields(entry, ["from", "to", "split"], path)
     let from = string_field(entry, "from", path)
     ignore(leaf_index(old, from, path))
     if indexes.contains(from) {
       raise Invalid(path, "duplicate link for " + from)
     }
-    indexes[from] = match required(entry, "to", path) {
-      Null => Retire
-      String(to) => ToLeaf(leaf_index(current, to, path))
-      _ => raise Invalid(path, "to must be a new leaf identifier or null")
+    indexes[from] = match (entry.get("to"), entry.get("split")) {
+      (Some(Null), None) => Retire
+      (Some(String(to)), None) =>
+        Mapped(LeafShares::direct(leaf_index(current, to, path)))
+      (None, Some(parts)) =>
+        Mapped(read_split(current, parts, path + "/" + from + "/split"))
+      _ => raise Invalid(path, "provide exactly one of to or split for " + from)
     }
   }
   old.nodes.map(node => {
@@ -57,7 +80,8 @@ fn read_links(
       Some(explicit) => explicit
       None =>
         match current.by_id.get(node.id) {
-          Some(index) if current.leaf[index] => ToLeaf(index)
+          Some(index) if current.leaf[index] =>
+            Mapped(LeafShares::direct(index))
           _ => Unmapped
         }
     }
@@ -71,13 +95,15 @@ fn carried_values(
   issued : Array[Json],
   row_links : Array[LinkTarget],
   column_links : Array[LinkTarget],
-) -> (Map[(Int32, Int32), Array[IssuedCell]], Array[Json]) raise RequestError {
+) -> (Map[(Int32, Int32), Array[Contribution]], Array[Json], Int32) raise RequestError {
   let allowed : Map[(Int32, Int32), Bool] = Map([])
   for cell in current.cells {
     allowed[(cell.row, cell.column)] = true
   }
-  let carry : Map[(Int32, Int32), Array[IssuedCell]] = Map([])
+  let carry : Map[(Int32, Int32), Array[Contribution]] = Map([])
   let retired : Array[Json] = []
+  let mut split_count = 0
+  let mut count = 0
   for i, cell in old.cells {
     let item = object_at(issued[i], "/previous/report/cells")
     let rounded = string_field(item, "rounded", "/previous/report/cells")
@@ -91,16 +117,39 @@ fn carried_values(
     let column = column_links[cell.column]
     match (row, column) {
       (Retire, _) | (_, Retire) => retired.push(value.identity())
-      (ToLeaf(r), ToLeaf(c)) => {
-        let key = (r, c)
-        if !allowed.contains(key) {
+      (Mapped(r), Mapped(c)) => {
+        let parts = r.parts.length() * c.parts.length()
+        count = count + parts
+        if count > max_carried_parts {
           raise Invalid(
-            "/links", "mapped coordinate is missing from the current explicit cells",
+            "/links", "at most 8192 carried contributions are supported",
           )
         }
-        match carry.get(key) {
-          Some(group) => group.push(value)
-          None => carry[key] = [value]
+        let divided = parts > 1
+        if divided {
+          split_count = split_count + 1
+        }
+        let allocations = apportion(r, c, value.ticks / old.step)
+        for allocation in allocations {
+          let key = (allocation.row, allocation.column)
+          if !allowed.contains(key) {
+            raise Invalid(
+              "/links",
+              "mapped coordinate is missing from the current explicit cells: " +
+              current.rows.nodes[allocation.row].id +
+              "/" +
+              current.columns.nodes[allocation.column].id,
+            )
+          }
+          let contribution : Contribution = {
+            source: value,
+            ticks: allocation.units * old.step,
+            divided,
+          }
+          match carry.get(key) {
+            Some(group) => group.push(contribution)
+            None => carry[key] = [contribution]
+          }
         }
       }
       _ =>
@@ -110,7 +159,7 @@ fn carried_values(
         )
     }
   }
-  (carry, retired)
+  (carry, retired, split_count)
 }
 
 ///|
@@ -134,7 +183,12 @@ fn prepare_reissue(
     )
   }
   let current = prepare(request)
-  let links = parse_object(mapping, request_character_limit, "/links")
+  let links = parse_object(
+    mapping,
+    request_character_limit,
+    "/links",
+    preserve_numbers=true,
+  )
   only_fields(links, ["version", "rows", "columns"], "/links")
   match required(links, "version", "/links") {
     Number(value, repr=_) if value == 1.0 => ()
@@ -150,7 +204,7 @@ fn prepare_reissue(
     required(old_table, "cells", "/previous/result"),
     "/previous/result/cells",
   )
-  let (carry, retired) = carried_values(
+  let (carry, retired, split_count) = carried_values(
     old, current, issued, row_links, col_links,
   )
   let prior : Array[Json] = []
@@ -186,7 +240,7 @@ fn prepare_reissue(
           "row": Json::string(row),
           "column": Json::string(column),
           "previous": Json::string(rounded),
-          "from": Json::array(group.map(IssuedCell::identity)),
+          "from": Json::array(group.map(Contribution::json)),
         })
       }
     }
@@ -196,19 +250,26 @@ fn prepare_reissue(
   if optional_string(derived, "priority", "") is None {
     derived["priority"] = Json::string("stability")
   }
+  let counts : Map[String, Json] = {
+    "carried": Json::number(carried.length().to_double()),
+    "merged": Json::number(merged.to_double()),
+    "retired": Json::number(retired.length().to_double()),
+    "added": Json::number(added.length().to_double()),
+  }
+  if split_count > 0 {
+    counts["split"] = Json::number(split_count.to_double())
+  }
   let lineage : Json = {
     "carried": Json::array(carried),
     "retired": Json::array(retired),
     "added": Json::array(added),
-    "counts": {
-      "carried": Json::number(carried.length().to_double()),
-      "merged": Json::number(merged.to_double()),
-      "retired": Json::number(retired.length().to_double()),
-      "added": Json::number(added.length().to_double()),
-    },
+    "counts": Json::object(counts),
   }
   (Json::object(derived), lineage)
 }
+
+///|
+let reissue_character_limit : Int32 = 8_000_000
 
 ///|
 /// Verifies the old table, migrates its issued values and solves the new table.
@@ -241,7 +302,12 @@ pub fn reissue_json(
   } catch {
     Invalid(path, message) => encode_error(path, message)
   }
-  reply.stringify()
+  let result = reply.stringify()
+  if result.length() >= reissue_character_limit {
+    encode_error("/reissue", "reissued report exceeds the output limit").stringify()
+  } else {
+    result
+  }
 }
 
 ///|
@@ -257,7 +323,7 @@ pub fn verify_reissue_json(
     let (derived, lineage) = prepare_reissue(
       old_source, old_answer, new_source, mapping,
     )
-    let record = parse_object(answer, 8_000_000, "/reissue")
+    let record = parse_object(answer, reissue_character_limit, "/reissue")
     only_fields(
       record,
       ["version", "status", "request", "outcome", "lineage"],

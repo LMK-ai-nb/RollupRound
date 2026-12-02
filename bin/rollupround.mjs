@@ -56,7 +56,7 @@ if (args.length === 1 && ['--help', '-h'].includes(args[0])) {
       throw new Error(usage);
     }
     if (result.status === 'csv') process.stdout.write(result.content);
-    else console.log(JSON.stringify(result, null, 2));
+    else console.log(JSON.stringify(result, null, result.status === 'reissued' ? 0 : 2));
     const codes = { rounded: 0, infeasible: 1, verified: 0, csv: 0, invalid: 2 };
     process.exitCode = codes[result.status === 'reissued' ? result.outcome.status : result.status] ?? 2;
   } catch (error) {

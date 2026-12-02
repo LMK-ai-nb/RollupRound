@@ -45,7 +45,7 @@ def main():
             run("moon", "build", "--target", target, "--deny-warn")
         run("node", "scripts/build.mjs")
         run("node", "--test", "--test-reporter=tap", "tests/cli.test.mjs", "tests/proof.test.mjs",
-            "tests/exchange.test.mjs", "tests/reissue.test.mjs")
+            "tests/exchange.test.mjs", "tests/reissue.test.mjs", "tests/split.test.mjs")
         run(sys.executable, "tests/reference.py", *(["--scipy"] if options.scipy else []))
         run(sys.executable, "scripts/check_package.py", *(["--native"] if options.native else []))
         if options.browser:

@@ -6,6 +6,7 @@ fn parse_object(
   source : String,
   limit : Int32,
   path : String,
+  preserve_numbers~ : Bool = false,
 ) -> Map[String, Json] raise RequestError {
   if source.length() > limit {
     raise Invalid(path, "JSON exceeds the input character limit")
@@ -14,6 +15,7 @@ fn parse_object(
     source,
     max_nesting_depth=20,
     reject_duplicate_keys=true,
+    preserve_number_repr=preserve_numbers,
   ) catch {
     _ =>
       raise Invalid(

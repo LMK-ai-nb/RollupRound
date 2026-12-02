@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "rows": [
+    {
+      "from": "old_site",
+      "split": [
+        {
+          "to": "north",
+          "weight": 2
+        },
+        {
+          "to": "south",
+          "weight": 1
+        }
+      ]
+    }
+  ],
+  "columns": [
+    {
+      "from": "all_service",
+      "split": [
+        {
+          "to": "day",
+          "weight": 3
+        },
+        {
+          "to": "eve",
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

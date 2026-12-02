@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "step": "1",
+  "rows": [
+    {
+      "id": "stations"
+    },
+    {
+      "id": "north",
+      "parent": "stations"
+    },
+    {
+      "id": "south",
+      "parent": "stations"
+    }
+  ],
+  "columns": [
+    {
+      "id": "channels"
+    },
+    {
+      "id": "day",
+      "parent": "channels"
+    },
+    {
+      "id": "eve",
+      "parent": "channels"
+    }
+  ],
+  "cells": [
+    {
+      "row": "north",
+      "column": "day",
+      "value": "52.6"
+    },
+    {
+      "row": "north",
+      "column": "eve",
+      "value": "17.3"
+    },
+    {
+      "row": "south",
+      "column": "day",
+      "value": "26.4"
+    },
+    {
+      "row": "south",
+      "column": "eve",
+      "value": "8.7"
+    }
+  ]
+}
