@@ -4,15 +4,15 @@
 
 ## 官方明确
 
-- 飞书表单最多提交 3 次，可以重复修改。新项目选择参与季度评选的申报项。申报书 Markdown、一页以内、由本人撰写，至少三个完整预期场景，公开 GitHub 仓库不少于 10 个有效提交。
+- 飞书表单最多提交 3 次，可以重复修改。新项目申报时可选择参与季度评选。申报书 Markdown、一页以内、由本人撰写，至少三个完整预期场景，公开 GitHub 仓库不少于 10 个有效提交。
 - 验收要求以 MoonBit 为主要实现语言，公开、可追踪的源码，清晰 README、可运行示例、必要测试及开源许可。现行章程还要求持续集成覆盖检查、构建、测试，以及 Mooncakes 发布。
-- 通过月度验收的新项目进入当季度优秀项目评选范围。十二月赛启动支持改为初审通过后的价值 300 元 Token，完成支持为 500 元。具体发放按官网说明。
+- 报名选择参与季度评选的新项目，通过月度验收后纳入当季度优秀项目评选范围。十二月赛启动支持改为初审通过后的价值 300 元 Token，完成支持为 500 元。具体发放按官网说明。
 
 [赛事官网](https://moonbitlang.github.io/Hackathon2026/) · [十二月申报表](https://bxup9uklfcb.feishu.cn/share/base/form/shrcnWUMlgpbwHaXgzV7HmNhNhg) · [赛事章程](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd)
 
-## 本地完成
+## 项目交付
 
-独立 MoonBit 模块、MIT、来源记录、完整场景、验证脚本、有效提交、CI 配置和实际可消费的本地包已具备。正式发布需接入真实 GitHub 远程并记录实际 CI，设置真实仓库元数据后发布 Mooncakes。当前状态为本地开发。
+独立 MoonBit 模块、MIT、来源记录、完整场景、验证脚本、有效提交、CI 配置和实际可消费的本地包已具备。源码与提交记录见 [GitHub 仓库](https://github.com/LMK-ai-nb/RollupRound)。本地包与消费测试见 [验证记录](VALIDATION.md)，远程结果见 [CI 工作流](https://github.com/LMK-ai-nb/RollupRound/actions/workflows/ci.yml)。Mooncakes 发行状态以注册表记录为准。
 
 ## 建议与待确认
 

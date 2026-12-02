@@ -6,6 +6,8 @@ readme = "README.md"
 
 license = "MIT"
 
+repository = "https://github.com/LMK-ai-nb/RollupRound"
+
 keywords = [ "rounding", "reporting", "min-cost-flow", "fixed-point" ]
 
 preferred_target = "wasm-gc"
