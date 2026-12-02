@@ -18,13 +18,19 @@
 - Chromium 通过离线求解、JSON 复核、导出后按 CSV 读取、失败保留、取消、冲突说明和 390 像素布局。
 - 真实 `moon package` ZIP 解包后，新建消费者以解包目录作为依赖。Wasm、Wasm GC、JS 各 3 项成功，覆盖公共数字 API、求解、验证、导出和重编。
 - 核心 8 个手写生产文件共 2,316 物理行。扣除空行及注释为 2,048 行，再扣仅结构符号为 1,602 行。排除测试、生成接口、宿主和文档。
-- Windows Native 的实际测试链需要 MSVC / Windows SDK。本机调用因缺少 C 编译器和 SDK 停在构建计划阶段。CI 配置提供 Windows、Linux、macOS 的 native 执行步骤，当前没有远程运行。
+- 该轮本机缺少 MSVC 和 Windows SDK，Windows Native 测试停在构建计划阶段。
 
 ## 0.2.0 拆分与工作台验证
 
 - 两个轴可分别设置一对多权重，最多各 16 个新叶子。拆分按旧步长守恒，分配余量与负值都使用整数处理。保留接续证明，可复核原 0.1.0 生成的旧记录。
 - 独立 JavaScript BigInt 参考运行 96 组，覆盖负数、接近 1,000,000 的旧值、十亿分位步长、两个轴的权重上限和 16×16 的分配。拆分补充了跨目标运行的有符号、极值单元测试。
 - Chromium 在两个工作台验证求解、导出、重新载入、错误不覆盖旧结果和取消。拆分示例总计 105，四个接续格均保留。合并示例复跑总计 3.4。
+
+### GitHub 发布验证
+
+- 本地使用 MoonBit CLI `0.1.20261021` 和 `0.1.20261126` 分别运行 `python scripts/verify.py --browser --scipy`。两个版本的 Wasm、Wasm GC、JS 各通过 20 项测试，浏览器、参考模型和包消费检查均通过。
+- JSON 请求维持 20 层嵌套限制。回归测试验证 20 层可解析、21 层被拒绝，以及括号在带转义的字符串内不计入深度。
+- Windows、Linux、macOS 的构建、测试及 Native 执行结果可按提交核对。 [GitHub Actions](https://github.com/LMK-ai-nb/RollupRound/actions/workflows/ci.yml)
 
 ## 复现
 

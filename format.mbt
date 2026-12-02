@@ -2,6 +2,40 @@
 let request_character_limit : Int32 = 2_000_000
 
 ///|
+let invalid_json_message = "invalid JSON, duplicated object key, or excessive nesting"
+
+///|
+// Keep the request depth limit independent of the standard parser's options.
+fn check_json_depth(source : String, path : String) -> Unit raise RequestError {
+  let mut depth = 0
+  let mut in_string = false
+  let mut escaped = false
+  for ch in source {
+    if in_string {
+      if escaped {
+        escaped = false
+      } else if ch == '\\' {
+        escaped = true
+      } else if ch == '"' {
+        in_string = false
+      }
+    } else {
+      match ch {
+        '"' => in_string = true
+        '[' | '{' => {
+          depth += 1
+          if depth > 20 {
+            raise Invalid(path, invalid_json_message)
+          }
+        }
+        ']' | '}' => depth -= 1
+        _ => ()
+      }
+    }
+  }
+}
+
+///|
 fn parse_object(
   source : String,
   limit : Int32,
@@ -11,16 +45,13 @@ fn parse_object(
   if source.length() > limit {
     raise Invalid(path, "JSON exceeds the input character limit")
   }
+  check_json_depth(source, path)
   let value = @json.parse(
     source,
-    max_nesting_depth=20,
     reject_duplicate_keys=true,
     preserve_number_repr=preserve_numbers,
   ) catch {
-    _ =>
-      raise Invalid(
-        path, "invalid JSON, duplicated object key, or excessive nesting",
-      )
+    _ => raise Invalid(path, invalid_json_message)
   }
   object_at(value, path)
 }
