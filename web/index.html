@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RollupRound · 层级报表舍入</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="top shell">
+    <a class="brand" href="./">RollupRound</a>
+    <span>MoonBit 本地工作台</span>
+  </header>
+  <main class="shell">
+    <section class="intro">
+      <h1>层级报表舍入</h1>
+      <p>把带小数的明细转换为可加总的发布表。行、列和两边的层级小计同时满足锁定条件。</p>
+    </section>
+    <div class="workbench">
+      <section class="panel input" aria-labelledby="input-title">
+        <div class="panel-heading"><h2 id="input-title">输入报表</h2></div>
+        <label for="example">可运行样例</label>
+        <select id="example">
+          <option value="regional-emissions">地区排放与抵扣</option>
+          <option value="training-places">培训计划席位</option>
+          <option value="monthly-revision">月度报表修订</option>
+          <option value="locked-conflict">锁定值冲突</option>
+          <option value="custom" disabled>自定义请求</option>
+        </select>
+        <label for="request">请求 JSON</label>
+        <textarea id="request" spellcheck="false" aria-describedby="input-note"></textarea>
+        <p class="hint" id="input-note">金额或数量使用十进制字符串。文件在当前浏览器内处理。</p>
+        <div class="actions">
+          <button type="button" id="run" class="primary" disabled>运行舍入</button>
+          <button type="button" id="cancel" disabled>停止</button>
+          <button type="button" id="load">打开请求</button>
+          <input id="request-file" type="file" accept=".json,application/json" hidden>
+        </div>
+      </section>
+      <section class="panel output" aria-labelledby="output-title">
+        <div class="panel-heading"><h2 id="output-title">发布结果</h2></div>
+        <div class="actions output-actions">
+          <button type="button" id="export" disabled>导出报告</button>
+          <button type="button" id="verify">复核文件</button>
+          <input id="answer-file" type="file" accept=".json,application/json" hidden>
+        </div>
+        <p role="status" id="status">正在载入样例</p>
+        <p class="hint" id="result-note" hidden></p>
+        <div id="result"></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
