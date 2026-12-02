@@ -34,6 +34,20 @@ test('training seats can be solved from standard input', () => {
   assert.equal(find(report.result.columns, 'electives'), '2');
 });
 
+test('the same monthly revision exposes the stability and accuracy tradeoff', () => {
+  const fixture = 'examples/monthly-revision.json';
+  const stable = cli([fixture]);
+  assert.equal(stable.code, 0);
+  assert.equal(stable.report.result.changed_cells, 0);
+  assert.equal(stable.report.result.absolute_error, '2.4');
+  const request = JSON.parse(readFileSync(fixture, 'utf8'));
+  request.priority = 'accuracy';
+  const accurate = cli(['-'], JSON.stringify(request));
+  assert.equal(accurate.code, 0);
+  assert.equal(accurate.report.result.changed_cells, 4);
+  assert.equal(accurate.report.result.absolute_error, '1.6');
+});
+
 test('a valid but contradictory table is infeasible, and malformed JSON is invalid', () => {
   const failure = cli(['examples/locked-conflict.json']);
   assert.equal(failure.code, 1);

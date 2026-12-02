@@ -17,6 +17,8 @@ fn sample_request(cells : Array[Cell]) -> Request {
     total: None,
     midpoint: Even,
     total_policy: Nearest,
+    previous: [],
+    priority: Accuracy,
   }
 }
 

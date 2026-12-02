@@ -8,4 +8,6 @@
 | 培训资源计划员把容量估计转换成整席报告 | 用 `training-places.json` 按 1 席求解。基础阶段锁定 3 席，两个已确认格子分别固定为 1、0 | 总计 4 席，基础 3 席、进阶 1 席，必修、选修各 2 席 |
 | 统计发布人员排查冲突的已确认数字 | 用 `locked-conflict.json` 运行求解。两个行政区都要求白天列填 1，而白天原始小计 1 已经精确对齐 | 退出 1，状态 `infeasible`，短缺 1 个舍入步长单位 |
 
+| 月报维护者在原始估计修订后尽量保留已经发布的整数表 | 用 `monthly-revision.json` 先选择 `stability`，再把同一请求的 `priority` 改为 `accuracy` | 两种表的总计及行列小计一致。稳定策略改 0 格、绝对误差和 2.4。精度策略改 4 格、绝对误差和 1.6 |
+
 `node --test tests/cli.test.mjs` 复跑上述例子。运行前先执行 `node scripts/build.mjs`。

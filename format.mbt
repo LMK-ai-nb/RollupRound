@@ -141,6 +141,31 @@ fn decode_cells(value : Json) -> Array[Cell] raise RequestError {
 }
 
 ///|
+fn decode_previous(
+  object : Map[String, Json],
+) -> Array[PreviousCell] raise RequestError {
+  let items = match object.get("previous") {
+    None => return []
+    Some(value) => array_at(value, "/previous")
+  }
+  if items.length() > cell_count_limit {
+    raise Invalid("/previous", "at most 4096 prior cells are supported")
+  }
+  let previous : Array[PreviousCell] = []
+  for i, value in items {
+    let path = "/previous/" + i.to_string()
+    let cell = object_at(value, path)
+    only_fields(cell, ["row", "column", "rounded"], path)
+    previous.push({
+      row: string_field(cell, "row", path),
+      column: string_field(cell, "column", path),
+      rounded: string_field(cell, "rounded", path),
+    })
+  }
+  previous
+}
+
+///|
 /// Reads a v1 JSON request. Decimal quantities use strings on every target.
 pub fn decode_request(source : String) -> Request raise RequestError {
   let object = parse_object(source, request_character_limit, "")
@@ -148,6 +173,7 @@ pub fn decode_request(source : String) -> Request raise RequestError {
     object,
     [
       "version", "step", "rows", "columns", "cells", "midpoint", "total", "total_policy",
+      "previous", "priority",
     ],
     "",
   )
@@ -165,6 +191,11 @@ pub fn decode_request(source : String) -> Request raise RequestError {
     Some("nearest_feasible") => NearestFeasible
     _ => raise Invalid("/total_policy", "expected nearest or nearest_feasible")
   }
+  let priority = match optional_string(object, "priority", "") {
+    None | Some("accuracy") => Accuracy
+    Some("stability") => Stability
+    _ => raise Invalid("/priority", "expected accuracy or stability")
+  }
   {
     step: string_field(object, "step", ""),
     rows: decode_axis(required(object, "rows", ""), "/rows"),
@@ -173,6 +204,8 @@ pub fn decode_request(source : String) -> Request raise RequestError {
     total: optional_string(object, "total", ""),
     midpoint,
     total_policy,
+    previous: decode_previous(object),
+    priority,
   }
 }
 
@@ -193,6 +226,11 @@ fn encode_cell(item : CellResult) -> Json {
     "rounded": Json::string(item.rounded),
     "change": Json::string(item.change),
     "locked": Json::boolean(item.locked),
+    "previous": optional_json(item.previous),
+    "changed_from_previous": match item.changed_from_previous {
+      None => Json::null()
+      Some(changed) => Json::boolean(changed)
+    },
   }
 }
 
@@ -215,6 +253,13 @@ fn encode_report(report : RoundingReport) -> Json {
     "step": Json::string(report.step),
     "total": Json::string(report.total),
     "absolute_error": Json::string(report.absolute_error),
+    "priority": if report.priority is Accuracy {
+      Json::string("accuracy")
+    } else {
+      Json::string("stability")
+    },
+    "previous_cells": Json::number(report.previous_cells.to_double()),
+    "changed_cells": Json::number(report.changed_cells.to_double()),
     "preferred_failure": match report.preferred_failure {
       None => Json::null()
       Some(failure) => encode_failed_total(failure)

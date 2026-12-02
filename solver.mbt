@@ -6,6 +6,8 @@ pub(all) struct CellResult {
   rounded : String
   change : String
   locked : Bool
+  previous : String?
+  changed_from_previous : Bool?
 }
 
 ///|
@@ -24,6 +26,9 @@ pub(all) struct RoundingReport {
   step : String
   total : String
   absolute_error : String
+  priority : Priority
+  previous_cells : Int32
+  changed_cells : Int32
   preferred_failure : FailedTotal?
   cells : Array[CellResult]
   rows : Array[MarginResult]
@@ -69,6 +74,15 @@ priv struct Blueprint {
 }
 
 ///|
+fn change_cost(previous : Int64, current : Int64) -> Int64 {
+  if previous == current {
+    0L
+  } else {
+    1L
+  }
+}
+
+///|
 fn Blueprint::make(plan : Plan) -> Blueprint {
   let arcs : Array[Arc] = []
   let offset = plan.rows.nodes.length()
@@ -105,14 +119,19 @@ fn Blueprint::make(plan : Plan) -> Blueprint {
       }
       None => (0, (cell.ceil - cell.floor).to_int())
     }
-    let remainder = cell.value - cell.floor * plan.step
-    arcs.push({
-      from: cell.row,
-      to: offset + cell.column,
-      lower,
-      upper,
-      cost: { first: plan.step - 2L * remainder, second: 0L, },
-    })
+    let floor_ticks = cell.floor * plan.step
+    let remainder = cell.value - floor_ticks
+    let error_delta = plan.step - 2L * remainder
+    let changed_delta = match cell.previous {
+      None => 0L
+      Some(old) =>
+        change_cost(old, cell.ceil * plan.step) - change_cost(old, floor_ticks)
+    }
+    let cost = match plan.priority {
+      Accuracy => { first: error_delta, second: changed_delta, }
+      Stability => { first: changed_delta, second: error_delta, }
+    }
+    arcs.push({ from: cell.row, to: offset + cell.column, lower, upper, cost, })
   }
   {
     count: offset + plan.columns.nodes.length(),
@@ -209,6 +228,8 @@ fn make_report(
   let col_units = Array::make(plan.columns.nodes.length(), 0L)
   let rows : Array[CellResult] = []
   let mut absolute_error = 0L
+  let mut previous_cells = 0
+  let mut changed_cells = 0
   for i, info in plan.cells {
     let units = info.floor + picks[i].to_int64()
     let ticks = units * plan.step
@@ -216,6 +237,13 @@ fn make_report(
     absolute_error = absolute_error + (if delta < 0L { -delta } else { delta })
     row_units[info.row] = row_units[info.row] + units
     col_units[info.column] = col_units[info.column] + units
+    let changed = info.previous.map(old => old != ticks)
+    if changed is Some(value) {
+      previous_cells = previous_cells + 1
+      if value {
+        changed_cells = changed_cells + 1
+      }
+    }
     rows.push({
       row: plan.rows.nodes[info.row].id,
       column: plan.columns.nodes[info.column].id,
@@ -223,12 +251,17 @@ fn make_report(
       rounded: format_decimal(ticks),
       change: format_decimal(delta),
       locked: info.locked is Some(_),
+      previous: info.previous.map(format_decimal),
+      changed_from_previous: changed,
     })
   }
   {
     step: format_decimal(plan.step),
     total: format_decimal(plan.total * plan.step),
     absolute_error: format_decimal(absolute_error),
+    priority: plan.priority,
+    previous_cells,
+    changed_cells,
     preferred_failure,
     cells: rows,
     rows: summarize_axis(plan.rows, plan.row_margins, row_units, plan.step),
@@ -242,7 +275,7 @@ fn make_report(
 }
 
 ///|
-/// Finds a minimum total absolute-error table under both trees' margins.
+/// Optimizes the two objectives lexicographically under both trees' margins.
 pub fn solve(request : Request) -> Outcome raise RequestError {
   let failures : Array[FailedTotal] = []
   for plan in candidate_plans(request) {

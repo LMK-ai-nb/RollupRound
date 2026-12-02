@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "step": "1",
+  "priority": "stability",
+  "rows": [
+    {
+      "id": "teams"
+    },
+    {
+      "id": "team_a",
+      "parent": "teams"
+    },
+    {
+      "id": "team_b",
+      "parent": "teams"
+    }
+  ],
+  "columns": [
+    {
+      "id": "sessions"
+    },
+    {
+      "id": "day",
+      "parent": "sessions"
+    },
+    {
+      "id": "night",
+      "parent": "sessions"
+    }
+  ],
+  "cells": [
+    {
+      "row": "team_a",
+      "column": "day",
+      "value": "0.6"
+    },
+    {
+      "row": "team_a",
+      "column": "night",
+      "value": "0.4"
+    },
+    {
+      "row": "team_b",
+      "column": "day",
+      "value": "0.4"
+    },
+    {
+      "row": "team_b",
+      "column": "night",
+      "value": "0.6"
+    }
+  ],
+  "previous": [
+    {
+      "row": "team_a",
+      "column": "day",
+      "rounded": "0"
+    },
+    {
+      "row": "team_a",
+      "column": "night",
+      "rounded": "1"
+    },
+    {
+      "row": "team_b",
+      "column": "day",
+      "rounded": "1"
+    },
+    {
+      "row": "team_b",
+      "column": "night",
+      "rounded": "0"
+    }
+  ]
+}

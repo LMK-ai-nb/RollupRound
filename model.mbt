@@ -24,6 +24,19 @@ pub(all) enum TotalPolicy {
 }
 
 ///|
+pub(all) struct PreviousCell {
+  row : String
+  column : String
+  rounded : String
+}
+
+///|
+pub(all) enum Priority {
+  Accuracy
+  Stability
+}
+
+///|
 pub(all) struct Request {
   step : String
   rows : Array[AxisNode]
@@ -32,6 +45,8 @@ pub(all) struct Request {
   total : String?
   midpoint : Midpoint
   total_policy : TotalPolicy
+  previous : Array[PreviousCell]
+  priority : Priority
 }
 
 ///|
@@ -70,6 +85,7 @@ priv struct ModelCell {
   floor : Int64
   ceil : Int64
   locked : Int64?
+  previous : Int64?
 }
 
 ///|
@@ -89,6 +105,7 @@ priv struct Plan {
   row_margins : Array[Margin]
   column_margins : Array[Margin]
   total : Int64
+  priority : Priority
 }
 
 ///|
@@ -219,16 +236,41 @@ fn pinned_units(
 }
 
 ///|
+fn compile_previous(
+  input : Array[PreviousCell],
+  rows : Axis,
+  columns : Axis,
+) -> Map[(Int32, Int32), Int64] raise RequestError {
+  if input.length() > cell_count_limit {
+    raise Invalid("previous", "at most 4096 prior cells are supported")
+  }
+  let previous : Map[(Int32, Int32), Int64] = Map([])
+  for i, cell in input {
+    let at = "previous/" + i.to_string()
+    let row = leaf_index(rows, cell.row, at + "/row")
+    let column = leaf_index(columns, cell.column, at + "/column")
+    let key = (row, column)
+    if previous.contains(key) {
+      raise Invalid(at, "duplicate previous coordinate")
+    }
+    previous[key] = parse_ticks(cell.rounded, decimal_limit, at + "/rounded")
+  }
+  previous
+}
+
+///|
 fn compile_cells(
   input : Array[Cell],
   rows : Axis,
   columns : Axis,
   step : Int64,
+  previous : Map[(Int32, Int32), Int64],
 ) -> Array[ModelCell] raise RequestError {
   if input.length() > cell_count_limit {
     raise Invalid("cells", "at most 4096 cells are supported")
   }
   let result : Array[ModelCell] = []
+  let mut matched = 0
   for i, cell in input {
     let index = "cells/" + i.to_string()
     let row = leaf_index(rows, cell.row, index + "/row")
@@ -239,6 +281,10 @@ fn compile_cells(
       None => None
       Some(text) => Some(pinned_units(text, step, bounds, index + "/locked"))
     }
+    let prior = previous.get((row, column))
+    if prior is Some(_) {
+      matched = matched + 1
+    }
     result.push({
       row,
       column,
@@ -246,6 +292,7 @@ fn compile_cells(
       floor: bounds.floor,
       ceil: bounds.ceil,
       locked,
+      previous: prior,
     })
   }
   result.sort_by((a, b) => {
@@ -267,6 +314,11 @@ fn compile_cells(
         columns.nodes[a.column].id,
       )
     }
+  }
+  if matched != previous.length() {
+    raise Invalid(
+      "previous", "every previous coordinate must exist in current cells",
+    )
   }
   result
 }
@@ -321,7 +373,8 @@ fn prepare(request : Request) -> Plan raise RequestError {
   let step = parse_step(request.step)
   let rows = compile_axis(request.rows, "rows")
   let columns = compile_axis(request.columns, "columns")
-  let cells = compile_cells(request.cells, rows, columns, step)
+  let previous = compile_previous(request.previous, rows, columns)
+  let cells = compile_cells(request.cells, rows, columns, step, previous)
   let mut raw_total = 0L
   for cell in cells {
     raw_total = raw_total + cell.value
@@ -332,7 +385,16 @@ fn prepare(request : Request) -> Plan raise RequestError {
   }
   let row_margins = compile_margins(rows, cells, false, step, total)
   let column_margins = compile_margins(columns, cells, true, step, total)
-  { step, rows, columns, cells, row_margins, column_margins, total, }
+  {
+    step,
+    rows,
+    columns,
+    cells,
+    row_margins,
+    column_margins,
+    total,
+    priority: request.priority,
+  }
 }
 
 ///|
