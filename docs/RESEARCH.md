@@ -21,7 +21,7 @@
 
 [tabround 模型](https://github.com/byhenryz/tabround/blob/4a3a334b4605cb3df362b863d01826edf3beb5f9/src/model/model.mbt) · [tabround 用法与许可](https://github.com/byhenryz/tabround/tree/4a3a334b4605cb3df362b863d01826edf3beb5f9) · [cuadramelo 舍入文档](https://mserrano-ine.github.io/cuadramelo/articles/round-matrix.html) · [cuadramelo 项目及许可](https://mserrano-ine.github.io/cuadramelo/) · [MoonBit decimal](https://github.com/moonbit-community/decimal) · [Cox 与 George](https://doi.org/10.1007/BF02216926) · [τ-ARGUS 手册](https://research.cbs.nl/casc/Software/TauManualV4.1.pdf)
 
-本项目的对比样例运行 `node scripts/build.mjs` 后执行 `python scripts/demo_reissue.py`。已复核的旧报表包含 11 格。按映射重编后，3 个新格从多条旧记录合并，2 个旧格退役，1 个新格加入。6 个有基线的新格均保留原发布值，双轴小计仍成立，新总计 3.4。执行 `--verify-reissue` 会核验旧表、映射、现表及最优性证明。tabround 的比较基于其公开接口和文档，本次对拍另外使用了直接建立整数变量的 SciPy 模型。
+本项目的对比样例运行 `node scripts/build.mjs` 后执行 `python scripts/demo_reissue.py`。已复核的旧报表包含 11 格。按映射重编后，3 个新格从多条旧记录合并，2 个旧格退役，1 个新格加入。6 个有基线的新格均保留原发布值，双轴小计仍成立，新总计 3.4。执行 `--verify-reissue` 会核验旧表、映射、现表及最优性证明。0.2.0 增加双轴按权重拆分，从一个旧格迁移出的值按旧步长精确守恒，并在来源中记录每一份分配。tabround 的比较基于其公开接口和文档，本次对拍另外使用了直接建立整数变量的 SciPy 模型。
 
 ## 来源和许可
 

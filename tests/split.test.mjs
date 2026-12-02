@@ -93,8 +93,9 @@ test('96 exact cross-axis instances match an independent BigInt allocation', () 
   }
   for (let index = 0; index < 96; index++) {
     const edge = index % 8 === 0;
-    const rowWeights = edge ? [9999, 1] : Array.from({ length: 2 + next(6) }, () => 1 + next(511));
-    const colWeights = edge ? [9997, 3] : Array.from({ length: 2 + next(5) }, () => 1 + next(511));
+    const wide = [9985, ...Array(15).fill(1)];
+    const rowWeights = index === 0 ? wide : edge ? [9999, 1] : Array.from({ length: 2 + next(6) }, () => 1 + next(511));
+    const colWeights = index === 0 ? wide : edge ? [9997, 3] : Array.from({ length: 2 + next(5) }, () => 1 + next(511));
     const magnitude = edge ? 999_999_999_999_999n : BigInt(next(9_000_000));
     const amount = index % 2 ? magnitude : -magnitude;
     const expected = directBigIntSplit(amount, rowWeights, colWeights);

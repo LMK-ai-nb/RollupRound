@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RollupRound · 跨版本重编</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./reissue-app.js"></script>
+</head>
+<body>
+  <header class="top shell">
+    <a class="brand" href="./">RollupRound</a>
+    <nav class="header-nav" aria-label="工作台">
+      <a href="./">层级舍入</a>
+      <a href="./reissue.html" aria-current="page">跨版本重编</a>
+    </nav>
+  </header>
+  <main class="shell">
+    <section class="intro">
+      <h1>跨版本重编</h1>
+      <p>从已复核的旧报表接续发布值。分类拆分、合并或退役后，可查看每个新格的来源和数值改动。</p>
+    </section>
+    <div class="workbench">
+      <section class="panel input" aria-labelledby="revision-input-heading">
+        <div class="panel-heading"><h2 id="revision-input-heading">输入与映射</h2></div>
+        <label for="revision-example">工作流示例</label>
+        <div class="sample-line">
+          <select id="revision-example">
+            <option value="split">拆分站点和服务类型</option>
+            <option value="merge">合并地区与退役站点</option>
+          </select>
+          <button type="button" id="revision-load-example">载入示例</button>
+        </div>
+        <label for="revision-document">编辑文件</label>
+        <select id="revision-document">
+          <option value="mapping">旧分类到新分类的映射</option>
+          <option value="oldSource">旧请求</option>
+          <option value="oldAnswer">旧发布报告</option>
+          <option value="newSource">新请求</option>
+        </select>
+        <label class="sr-only" for="revision-editor">所选文件的 JSON</label>
+        <textarea id="revision-editor" spellcheck="false" aria-describedby="revision-input-note"></textarea>
+        <p id="revision-input-note" class="hint">旧请求、旧发布报告、新请求和映射文件均在本机处理。</p>
+        <div class="actions">
+          <button type="button" id="revision-run" class="primary" disabled>重编并复核</button>
+          <button type="button" id="revision-cancel" disabled>停止</button>
+          <button type="button" id="revision-load">打开所选文件</button>
+          <input id="revision-input-file" type="file" accept=".json,application/json" hidden>
+        </div>
+      </section>
+      <section class="panel output" aria-labelledby="revision-output-heading">
+        <div class="panel-heading"><h2 id="revision-output-heading">重编结果</h2></div>
+        <div class="actions output-actions">
+          <button type="button" id="revision-export" disabled>导出记录</button>
+          <button type="button" id="revision-csv" disabled>导出明细 CSV</button>
+          <button type="button" id="revision-verify" disabled>复核记录文件</button>
+          <input id="revision-report-file" type="file" accept=".json,application/json" hidden>
+        </div>
+        <p id="status" role="status">正在载入示例</p>
+        <p id="result-note" class="hint" hidden></p>
+        <div id="result"></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

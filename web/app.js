@@ -1,10 +1,11 @@
+import { element, metricList, dataTable, showFailure, readLocal, download } from './ui.js';
+
 const byId = id => document.getElementById(id);
 const request = byId('request');
 const selector = byId('example');
 const result = byId('result');
 const status = byId('status');
 const allowedSamples = new Set(['regional-emissions', 'training-places', 'monthly-revision', 'locked-conflict']);
-const maxFileBytes = 8_000_000;
 let active = null;
 let shown = null;
 let inputVersion = 0;
@@ -27,48 +28,6 @@ function controls() {
   note.textContent = note.hidden ? '' : '当前输入已变更，下方保留上一份报告。';
 }
 
-function element(name, text) {
-  const node = document.createElement(name);
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function metricList(values) {
-  const list = element('dl');
-  list.className = 'metrics';
-  for (const [label, value, id] of values) {
-    const pair = element('div');
-    const number = element('dd', String(value));
-    if (id) number.id = id;
-    pair.append(element('dt', label), number);
-    list.append(pair);
-  }
-  return list;
-}
-
-function dataTable(headers, rows) {
-  const scroll = element('div');
-  scroll.className = 'scroll';
-  const table = element('table');
-  const head = element('thead');
-  const heading = element('tr');
-  for (const label of headers) {
-    const th = element('th', label);
-    th.scope = 'col';
-    heading.append(th);
-  }
-  head.append(heading);
-  const body = element('tbody');
-  for (const row of rows) {
-    const line = element('tr');
-    for (const item of row) line.append(element('td', String(item)));
-    body.append(line);
-  }
-  table.append(head, body);
-  scroll.append(table);
-  return scroll;
-}
-
 function axisTable(title, items) {
   const axis = element('div');
   const children = new Map();
@@ -86,23 +45,6 @@ function axisTable(title, items) {
   append(null, 0);
   axis.append(element('h3', title), dataTable(['层级', '原始', '发布'], rows));
   return axis;
-}
-
-function showFailure(failures, container) {
-  for (const attempt of failures) {
-    const section = element('section');
-    section.append(element('h3', '尝试总计 ' + attempt.total));
-    section.append(metricList([
-      ['需要的流量', attempt.required_units], ['最多可送', attempt.routed_units],
-      ['缺口', attempt.deficit_units],
-    ]));
-    section.append(dataTable(['跨割起点', '跨割终点', '剩余容量'],
-      attempt.cut.crossing.slice(0, 100).map(edge => [edge.from, edge.to, edge.capacity])));
-    if (attempt.cut.crossing.length > 100) {
-      section.append(element('p', '已显示前 100 条跨割边，完整证明见报告。'));
-    }
-    container.append(section);
-  }
 }
 
 function render(report) {
@@ -199,12 +141,6 @@ function sample(name) {
   }, name);
 }
 
-async function readLocal(file) {
-  if (file.size > maxFileBytes) throw new Error('请选择 8 MB 以内的 JSON 文件。');
-  const buffer = await file.arrayBuffer();
-  return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
-}
-
 request.addEventListener('input', () => {
   inputVersion += 1;
   selector.value = 'custom';
@@ -236,14 +172,6 @@ byId('answer-file').onchange = async event => {
     if (version === inputVersion) notice(error.message, true);
   }
 };
-function download(body, type, name) {
-  const url = URL.createObjectURL(new Blob([body], { type }));
-  const link = element('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 byId('export').onclick = () => {
   if (shown) download(JSON.stringify(shown.report, null, 2) + '\n', 'application/json', 'rollupround-report.json');
 };

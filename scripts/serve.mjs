@@ -4,14 +4,22 @@ import { readFile, readdir } from 'node:fs/promises';
 const root = new URL('../dist/', import.meta.url);
 const port = Number(process.env.ROLLUPROUND_PORT ?? 4186);
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid ROLLUPROUND_PORT.');
-const examplePaths = await readdir(new URL('examples/', root));
+const exampleFiles = [];
+for (const directory of ['examples/', 'examples/reissue/']) {
+  for (const name of await readdir(new URL(directory, root))) {
+    if (/^[a-z-]+\.json$/.test(name)) exampleFiles.push(directory + name);
+  }
+}
 const paths = new Map([
   ['/', 'index.html'],
   ['/app.js', 'app.js'],
+  ['/ui.js', 'ui.js'],
+  ['/reissue.html', 'reissue.html'],
+  ['/reissue-app.js', 'reissue-app.js'],
   ['/style.css', 'style.css'],
   ['/engine.js', 'engine.js'],
   ['/worker.js', 'worker.js'],
-  ...examplePaths.filter(name => /^[a-z-]+\.json$/.test(name)).map(name => [`/examples/${name}`, `examples/${name}`]),
+  ...exampleFiles.map(name => ['/' + name, name]),
 ]);
 const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', json: 'application/json' };
 

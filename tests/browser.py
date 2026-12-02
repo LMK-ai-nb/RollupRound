@@ -1,5 +1,6 @@
 """Exercise the packaged local workbench in Chromium."""
 import csv
+from decimal import Decimal
 from io import StringIO
 import json
 import os
@@ -88,9 +89,67 @@ with (artifacts / "browser-server.log").open("w", encoding="utf-8") as log:
             expect(page.locator("#result")).to_contain_text("columns/day")
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.set_viewport_size({"width": 1280, "height": 900})
+            page.get_by_role("link", name="跨版本重编").click()
+            expect(status).to_have_text("示例与旧报告已载入")
+            page.locator("#revision-run").click()
+            expect(status).to_have_text("重编结果已复核")
+            expect(page.locator("#revision-total")).to_have_text("105")
+            expect(page.locator("#revision-split")).to_have_text("1")
+            expect(page.locator("#revision-changed")).to_have_text("0 / 4")
+            page.screenshot(path=str(artifacts / "reissue-workbench.png"), full_page=True)
+
+            with page.expect_download() as downloaded:
+                page.locator("#revision-export").click()
+            bundle = downloaded.value.path().read_bytes()
+            record = json.loads(bundle)
+            assert [c["previous"] for c in record["lineage"]["carried"]] == ["53", "17", "26", "9"]
+
+            with page.expect_download() as table:
+                page.locator("#revision-csv").click()
+            cells = list(csv.DictReader(StringIO(table.value.path().read_text(encoding="utf-8"))))
+            assert len(cells) == 4 and sum(Decimal(cell["rounded"]) for cell in cells) == 105
+            expect(status).to_have_text("明细 CSV 已导出")
+
+            page.reload()
+            expect(status).to_have_text("示例与旧报告已载入")
+            dossier = page.locator("#revision-report-file")
+            dossier.set_input_files({"name": "reissue.json", "mimeType": "application/json", "buffer": bundle})
+            expect(status).to_have_text("重编结果已复核")
+            expect(page.locator("#revision-total")).to_have_text("105")
+            record["lineage"]["carried"][0]["from"][0]["allocated"] = "54"
+            dossier.set_input_files({
+                "name": "altered.json", "mimeType": "application/json",
+                "buffer": json.dumps(record).encode(),
+            })
+            expect(status).to_contain_text("/reissue/lineage")
+            expect(page.locator("#revision-total")).to_have_text("105")
+            expect(page.locator("#revision-export")).to_be_enabled()
+
+            page.evaluate("""() => {
+              window.savedRevisionSend = Worker.prototype.postMessage;
+              Worker.prototype.postMessage = () => {};
+            }""")
+            page.locator("#revision-run").click()
+            expect(status).to_have_text("正在重编并复核")
+            page.locator("#revision-cancel").click()
+            expect(status).to_have_text("已停止本次操作")
+            page.evaluate("() => { Worker.prototype.postMessage = window.savedRevisionSend; }")
+            expect(page.locator("#revision-total")).to_have_text("105")
+
+            page.locator("#revision-example").select_option("merge")
+            page.locator("#revision-load-example").click()
+            expect(status).to_have_text("示例与旧报告已载入")
+            expect(page.locator("#result-note")).to_be_visible()
+            page.locator("#revision-run").click()
+            expect(status).to_have_text("重编结果已复核")
+            expect(page.locator("#revision-total")).to_have_text("3.4")
+            expect(page.locator("#revision-carried")).to_have_text("6")
+            page.set_viewport_size({"width": 390, "height": 844})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not errors, errors
             browser.close()
     finally:
         server.terminate()
         server.wait(timeout=10)
-print("Chromium: solved, exported, verified, preserved results on invalid input/cancel, and explained conflict.")
+print("Chromium: both workbenches solved and verified; CSV, merge/split, failures, cancellation, and mobile layout passed.")
