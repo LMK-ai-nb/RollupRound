@@ -24,16 +24,23 @@ pub(all) struct RoundingReport {
   step : String
   total : String
   absolute_error : String
+  preferred_failure : FailedTotal?
   cells : Array[CellResult]
   rows : Array[MarginResult]
   columns : Array[MarginResult]
 }
 
 ///|
-pub(all) struct Conflict {
+pub(all) struct FailedTotal {
+  total : String
   required_units : Int32
   routed_units : Int32
   deficit_units : Int32
+}
+
+///|
+pub(all) struct Conflict {
+  attempts : Array[FailedTotal]
 }
 
 ///|
@@ -193,7 +200,11 @@ fn summarize_axis(
 }
 
 ///|
-fn make_report(plan : Plan, picks : Array[Int32]) -> RoundingReport {
+fn make_report(
+  plan : Plan,
+  picks : Array[Int32],
+  preferred_failure : FailedTotal?,
+) -> RoundingReport {
   let row_units = Array::make(plan.rows.nodes.length(), 0L)
   let col_units = Array::make(plan.columns.nodes.length(), 0L)
   let rows : Array[CellResult] = []
@@ -218,6 +229,7 @@ fn make_report(plan : Plan, picks : Array[Int32]) -> RoundingReport {
     step: format_decimal(plan.step),
     total: format_decimal(plan.total * plan.step),
     absolute_error: format_decimal(absolute_error),
+    preferred_failure,
     cells: rows,
     rows: summarize_axis(plan.rows, plan.row_margins, row_units, plan.step),
     columns: summarize_axis(
@@ -232,15 +244,18 @@ fn make_report(plan : Plan, picks : Array[Int32]) -> RoundingReport {
 ///|
 /// Finds a minimum total absolute-error table under both trees' margins.
 pub fn solve(request : Request) -> Outcome raise RequestError {
-  let plan = prepare(request)
-  let routing = Blueprint::make(plan).route()
-  if routing.sent < routing.required {
-    Infeasible({
+  let failures : Array[FailedTotal] = []
+  for plan in candidate_plans(request) {
+    let routing = Blueprint::make(plan).route()
+    if routing.sent == routing.required {
+      return Rounded(make_report(plan, routing.picks, failures.get(0)))
+    }
+    failures.push({
+      total: format_decimal(plan.total * plan.step),
       required_units: routing.required,
       routed_units: routing.sent,
       deficit_units: routing.required - routing.sent,
     })
-  } else {
-    Rounded(make_report(plan, routing.picks))
   }
+  Infeasible({ attempts: failures, })
 }

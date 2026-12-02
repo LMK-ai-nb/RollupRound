@@ -38,7 +38,7 @@ test('a valid but contradictory table is infeasible, and malformed JSON is inval
   const failure = cli(['examples/locked-conflict.json']);
   assert.equal(failure.code, 1);
   assert.equal(failure.report.status, 'infeasible');
-  assert.equal(failure.report.conflict.deficit_units, 1);
+  assert.equal(failure.report.conflict.attempts[0].deficit_units, 1);
   const invalid = cli(['-'], '{"version":1,"version":1}');
   assert.equal(invalid.code, 2);
   assert.equal(invalid.report.status, 'invalid');

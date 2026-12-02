@@ -18,6 +18,12 @@ pub(all) struct Cell {
 }
 
 ///|
+pub(all) enum TotalPolicy {
+  Nearest
+  NearestFeasible
+}
+
+///|
 pub(all) struct Request {
   step : String
   rows : Array[AxisNode]
@@ -25,6 +31,7 @@ pub(all) struct Request {
   cells : Array[Cell]
   total : String?
   midpoint : Midpoint
+  total_policy : TotalPolicy
 }
 
 ///|
@@ -326,4 +333,44 @@ fn prepare(request : Request) -> Plan raise RequestError {
   let row_margins = compile_margins(rows, cells, false, step, total)
   let column_margins = compile_margins(columns, cells, true, step, total)
   { step, rows, columns, cells, row_margins, column_margins, total, }
+}
+
+///|
+fn Plan::with_total(self : Plan, total : Int64) -> Plan {
+  let row_margins = self.row_margins.copy()
+  let column_margins = self.column_margins.copy()
+  let row_root = self.rows.root
+  let column_root = self.columns.root
+  row_margins[row_root] = {
+    ..row_margins[row_root],
+    lower: total,
+    upper: total,
+  }
+  column_margins[column_root] = {
+    ..column_margins[column_root],
+    lower: total,
+    upper: total,
+  }
+  { ..self, row_margins, column_margins, total, }
+}
+
+///|
+fn candidate_plans(request : Request) -> Array[Plan] raise RequestError {
+  let preferred = prepare(request)
+  if request.total is Some(_) || request.total_policy is Nearest {
+    return [preferred]
+  }
+  let bounds = bracket(
+    preferred.row_margins[preferred.rows.root].raw,
+    preferred.step,
+  )
+  if bounds.floor == bounds.ceil {
+    return [preferred]
+  }
+  let other = if preferred.total == bounds.floor {
+    bounds.ceil
+  } else {
+    bounds.floor
+  }
+  [preferred, preferred.with_total(other)]
 }

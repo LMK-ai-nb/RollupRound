@@ -146,7 +146,9 @@ pub fn decode_request(source : String) -> Request raise RequestError {
   let object = parse_object(source, request_character_limit, "")
   only_fields(
     object,
-    ["version", "step", "rows", "columns", "cells", "midpoint", "total"],
+    [
+      "version", "step", "rows", "columns", "cells", "midpoint", "total", "total_policy",
+    ],
     "",
   )
   match required(object, "version", "") {
@@ -158,6 +160,11 @@ pub fn decode_request(source : String) -> Request raise RequestError {
     Some("away") => AwayFromZero
     _ => raise Invalid("/midpoint", "expected even or away")
   }
+  let total_policy = match optional_string(object, "total_policy", "") {
+    None | Some("nearest") => Nearest
+    Some("nearest_feasible") => NearestFeasible
+    _ => raise Invalid("/total_policy", "expected nearest or nearest_feasible")
+  }
   {
     step: string_field(object, "step", ""),
     rows: decode_axis(required(object, "rows", ""), "/rows"),
@@ -165,6 +172,7 @@ pub fn decode_request(source : String) -> Request raise RequestError {
     cells: decode_cells(required(object, "cells", "")),
     total: optional_string(object, "total", ""),
     midpoint,
+    total_policy,
   }
 }
 
@@ -207,6 +215,10 @@ fn encode_report(report : RoundingReport) -> Json {
     "step": Json::string(report.step),
     "total": Json::string(report.total),
     "absolute_error": Json::string(report.absolute_error),
+    "preferred_failure": match report.preferred_failure {
+      None => Json::null()
+      Some(failure) => encode_failed_total(failure)
+    },
     "cells": Json::array(report.cells.map(encode_cell)),
     "rows": Json::array(report.rows.map(encode_margin)),
     "columns": Json::array(report.columns.map(encode_margin)),
@@ -214,8 +226,9 @@ fn encode_report(report : RoundingReport) -> Json {
 }
 
 ///|
-fn encode_conflict(conflict : Conflict) -> Json {
+fn encode_failed_total(conflict : FailedTotal) -> Json {
   {
+    "total": Json::string(conflict.total),
     "required_units": Json::number(conflict.required_units.to_double()),
     "routed_units": Json::number(conflict.routed_units.to_double()),
     "deficit_units": Json::number(conflict.deficit_units.to_double()),
@@ -243,7 +256,9 @@ pub fn solve_json(source : String) -> String {
         {
           "version": 1,
           "status": "infeasible",
-          "conflict": encode_conflict(conflict),
+          "conflict": {
+            "attempts": Json::array(conflict.attempts.map(encode_failed_total)),
+          },
         }
     }
   } catch {
