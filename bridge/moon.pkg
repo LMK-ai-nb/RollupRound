@@ -2,6 +2,8 @@ import {
   "LMK-ai-nb/rollupround" @grid,
 }
 
+supported_targets = "js"
+
 options(
   link: {
     "js": {
